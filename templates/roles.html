@@ -49,15 +49,15 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label>Nombre del Rol</label>
-                            <input type="text" name="role_name" class="form-control" required>
+                            <input type="text" name="role_name" class="form-control" value="{{ form_data.get('role_name', '') if form_data else '' }}" required>
                         </div>
                         <div class="mb-3">
                             <label>Permisos</label>
-                            <div class="form-check"><input type="checkbox" name="permissions" value="ver_pacientes" class="form-check-input"> Ver Pacientes</div>
-                            <div class="form-check"><input type="checkbox" name="permissions" value="crear_pacientes" class="form-check-input"> Crear Pacientes</div>
-                            <div class="form-check"><input type="checkbox" name="permissions" value="editar_pacientes" class="form-check-input"> Editar Pacientes</div>
-                            <div class="form-check"><input type="checkbox" name="permissions" value="eliminar_pacientes" class="form-check-input"> Eliminar Pacientes</div>
-                            <div class="form-check"><input type="checkbox" name="permissions" value="gestionar_usuarios" class="form-check-input"> Gestionar Usuarios</div>
+                            <div class="form-check"><input type="checkbox" name="permissions" value="ver_pacientes" class="form-check-input" {% if form_data and 'ver_pacientes' in form_data.getlist('permissions') %}checked{% endif %}> Ver Pacientes</div>
+                            <div class="form-check"><input type="checkbox" name="permissions" value="crear_pacientes" class="form-check-input" {% if form_data and 'crear_pacientes' in form_data.getlist('permissions') %}checked{% endif %}> Crear Pacientes</div>
+                            <div class="form-check"><input type="checkbox" name="permissions" value="editar_pacientes" class="form-check-input" {% if form_data and 'editar_pacientes' in form_data.getlist('permissions') %}checked{% endif %}> Editar Pacientes</div>
+                            <div class="form-check"><input type="checkbox" name="permissions" value="eliminar_pacientes" class="form-check-input" {% if form_data and 'eliminar_pacientes' in form_data.getlist('permissions') %}checked{% endif %}> Eliminar Pacientes</div>
+                            <div class="form-check"><input type="checkbox" name="permissions" value="gestionar_usuarios" class="form-check-input" {% if form_data and 'gestionar_usuarios' in form_data.getlist('permissions') %}checked{% endif %}> Gestionar Usuarios</div>
                         </div>
                         <button type="submit" class="btn btn-success w-100">Guardar Rol</button>
                     </form>
