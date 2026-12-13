@@ -121,7 +121,7 @@ def permission_required(permission):
 
 def _puede_agregar_nota():
     user_role = session.get('role')
-    if user_role in ['admin', 'sistemas', 'veterinario', 'recepcionista']:
+    if user_role in ['admin', 'sistemas', 'veterinario']:
         return True
     if user_role:
         role_db = Role.query.filter_by(name=user_role).first()
@@ -256,9 +256,9 @@ def registrar_paciente():
 
                 cita_existente = Consultation.query.filter_by(appointment_date=appointment_dt).first()
                 if cita_existente:
-                    flash('Error: Este horario ya está ocupado.', 'warning')
+                    flash('Error: Este horario ya está ocupado. Por favor, elige otro.', 'warning')
                     db.session.rollback()
-                    return redirect(url_for('registrar_paciente'))
+                    return render_template('index.html', hostname=socket.gethostname(), form_data=request.form)
 
                 consultation = Consultation(pet_id=pet.id, reason=request.form.get('reason'), diagnosis=request.form.get('diagnosis'), appointment_date=appointment_dt)
                 db.session.add(consultation)
@@ -271,6 +271,7 @@ def registrar_paciente():
                     time.sleep(1)
                 else:
                     flash(f'Error al registrar: {str(e)}', 'danger')
+                    return render_template('index.html', hostname=socket.gethostname(), form_data=request.form)
     return render_template('index.html', hostname=socket.gethostname())
 
 @app.route('/pacientes')
@@ -340,7 +341,7 @@ def editar_paciente(id):
                         if conflicto:
                             flash('Error: Este horario ya está ocupado por otro paciente.', 'warning')
                             db.session.rollback()
-                            return redirect(url_for('editar_paciente', id=id))
+                            return render_template('editar_paciente.html', pet=pet, owner=owner, consulta=consulta, hostname=socket.gethostname(), form_data=request.form)
                             
                         consulta.appointment_date = nueva_fecha
                         
@@ -356,6 +357,7 @@ def editar_paciente(id):
                     time.sleep(1)
                 else:
                     flash(f'Error al actualizar: {str(e)}', 'danger')
+                    return render_template('editar_paciente.html', pet=pet, owner=owner, consulta=consulta, hostname=socket.gethostname(), form_data=request.form)
     return render_template('editar_paciente.html', pet=pet, owner=owner,
                            consulta=consulta, hostname=socket.gethostname())
 
@@ -459,9 +461,11 @@ def usuarios():
             db.session.add(nuevo_user)
             db.session.commit()
             flash('Usuario creado exitosamente!', 'success')
+            return redirect(url_for('usuarios'))
         except Exception:
             db.session.rollback()
-            flash('Error al crear el usuario.', 'danger')
+            flash('Error al crear el usuario (el nombre ya existe o hubo un fallo de conexión).', 'danger')
+            return render_template('usuarios.html', usuarios=User.query.all(), roles=Role.query.all(), hostname=socket.gethostname(), form_data=request.form)
     try:
         lista_users = User.query.all()
         lista_roles = Role.query.all()
@@ -486,7 +490,7 @@ def editar_usuario(id):
             usuario_existente = User.query.filter_by(username=nuevo_username).first()
             if usuario_existente and usuario_existente.id != user.id:
                 flash('El nombre de usuario ya está en uso.', 'danger')
-                return redirect(url_for('editar_usuario', id=user.id))
+                return render_template('editar_usuario.html', user=user, roles=lista_roles, hostname=socket.gethostname(), form_data=request.form)
             user.username = nuevo_username
             user.role = request.form['role']
             new_password = request.form.get('password')
@@ -498,6 +502,7 @@ def editar_usuario(id):
         except Exception as e:
             db.session.rollback()
             flash(f'Error al actualizar: {str(e)}', 'danger')
+            return render_template('editar_usuario.html', user=user, roles=lista_roles, hostname=socket.gethostname(), form_data=request.form)
     return render_template('editar_usuario.html', user=user, roles=lista_roles, hostname=socket.gethostname())
 
 @app.route('/usuario/eliminar/<int:id>', methods=['POST'])
@@ -533,7 +538,8 @@ def roles():
             return redirect(url_for('roles'))
         except Exception:
             db.session.rollback()
-            flash('Error al crear el rol.', 'danger')
+            flash('Error al crear el rol (puede que ya exista).', 'danger')
+            return render_template('roles.html', roles=Role.query.all(), hostname=socket.gethostname(), form_data=request.form)
     lista_roles = Role.query.all()
     return render_template('roles.html', roles=lista_roles, hostname=socket.gethostname())
 
