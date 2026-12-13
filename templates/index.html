@@ -43,46 +43,47 @@
 
     <form class="card p-4 shadow-sm border-0" method="POST" action="/registrar">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        
         <h5 class="text-primary border-bottom pb-2"><i class="bi bi-person"></i> Datos del dueño</h5>
         <div class="row g-3 mb-4 mt-1">
             <div class="col-md-6"><label class="form-label fw-semibold">Nombre *</label>
-                <input type="text" class="form-control" name="owner_name" required></div>
+                <input type="text" class="form-control" name="owner_name" value="{{ form_data.get('owner_name', '') if form_data else '' }}" required></div>
             <div class="col-md-6"><label class="form-label fw-semibold">Teléfono</label>
-                <input type="text" class="form-control" name="owner_phone"></div>
+                <input type="text" class="form-control" name="owner_phone" value="{{ form_data.get('owner_phone', '') if form_data else '' }}"></div>
             <div class="col-md-6"><label class="form-label fw-semibold">Email</label>
-                <input type="email" class="form-control" name="owner_email"></div>
+                <input type="email" class="form-control" name="owner_email" value="{{ form_data.get('owner_email', '') if form_data else '' }}"></div>
             <div class="col-md-6"><label class="form-label fw-semibold">Dirección</label>
-                <input type="text" class="form-control" name="owner_address"></div>
+                <input type="text" class="form-control" name="owner_address" value="{{ form_data.get('owner_address', '') if form_data else '' }}"></div>
         </div>
 
         <h5 class="text-primary border-bottom pb-2"><i class="bi bi-github"></i> Datos de la mascota</h5>
         <div class="row g-3 mb-4 mt-1">
             <div class="col-md-6"><label class="form-label fw-semibold">Nombre *</label>
-                <input type="text" class="form-control" name="pet_name" required></div>
+                <input type="text" class="form-control" name="pet_name" value="{{ form_data.get('pet_name', '') if form_data else '' }}" required></div>
             <div class="col-md-6"><label class="form-label fw-semibold">Especie</label>
-                <input type="text" class="form-control" name="pet_species" placeholder="Ej: Perro, Gato, Loro, Iguana..."></div>
+                <input type="text" class="form-control" name="pet_species" value="{{ form_data.get('pet_species', '') if form_data else '' }}" placeholder="Ej: Perro, Gato, Loro, Iguana..."></div>
             <div class="col-md-4"><label class="form-label fw-semibold">Raza</label>
-                <input type="text" class="form-control" name="pet_breed"></div>
+                <input type="text" class="form-control" name="pet_breed" value="{{ form_data.get('pet_breed', '') if form_data else '' }}"></div>
             <div class="col-md-4"><label class="form-label fw-semibold">Edad</label>
-                <input type="number" class="form-control" name="pet_age"></div>
+                <input type="number" class="form-control" name="pet_age" value="{{ form_data.get('pet_age', '') if form_data else '' }}"></div>
             <div class="col-md-4"><label class="form-label fw-semibold">Peso</label>
-                <input type="number" step="0.01" class="form-control" name="pet_weight"></div>
+                <input type="number" step="0.01" class="form-control" name="pet_weight" value="{{ form_data.get('pet_weight', '') if form_data else '' }}"></div>
         </div>
 
         <h5 class="text-primary border-bottom pb-2"><i class="bi bi-calendar-check"></i> Fecha y Motivo de la Cita</h5>
         <div class="row g-3 mb-4 mt-1">
             <div class="col-md-6">
                 <label class="form-label fw-semibold">Fecha y Hora *</label>
-                <input type="datetime-local" class="form-control" name="appointment_date" required>
+                <input type="datetime-local" class="form-control" name="appointment_date" value="{{ form_data.get('appointment_date', '') if form_data else '' }}" required>
             </div>
             <div class="col-md-6">
                 <label class="form-label fw-semibold">Motivo *</label>
-                <input type="text" class="form-control" name="reason" required>
+                <input type="text" class="form-control" name="reason" value="{{ form_data.get('reason', '') if form_data else '' }}" required>
             </div>
         </div>
         <div class="mb-3">
             <label class="form-label fw-semibold">Observaciones / Notas Iniciales (opcional)</label>
-            <textarea class="form-control" name="diagnosis" rows="2"></textarea>
+            <textarea class="form-control" name="diagnosis" rows="2">{{ form_data.get('diagnosis', '') if form_data else '' }}</textarea>
         </div>
 
         <div class="d-flex gap-2 border-top pt-3">
