@@ -86,9 +86,42 @@ sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf
 
 # Agrega debajo de la sección [mysqld]:
 [mysqld]
-server-id = 1 # Identificador único del servidor. En db-01 es 1, en db-02 es 2.
-bind-address = 0.0.0.0 # Permite que MySQL acepte conexiones desde cualquier IP.
-max_connect_errors = 100000 # Aumenta el límite de errores de red para evitar bloqueos de IP.
+user            = mysql
+pid-file        = /var/run/mysqld/mysqld.pid
+socket          = /var/run/mysqld/mysqld.sock
+port            = 3306
+basedir         = /usr
+datadir         = /var/lib/mysql
+tmpdir          = /tmp
+lc-messages-dir = /usr/share/mysql
+skip-external-locking
+
+# En db-01: server-id = 1. En db-02: server-id = 2.
+server-id               = 1
+# Permite conexiones remotas desde el balanceador.
+bind-address            = 0.0.0.0
+# Aumenta el límite para evitar bloqueos de red.
+max_connect_errors      = 100000
+
+key_buffer_size         = 16M
+max_allowed_packet      = 16M
+thread_stack            = 192K
+thread_cache_size       = 8
+myisam-recover-options  = BACKUP
+
+log_error = /var/log/mysql/error.log
+max_binlog_size   = 100M
+
+[mysqldump]
+quick
+quote-names
+max_allowed_packet      = 16M
+
+[mysql]
+no-auto-rehash
+
+[isamchk]
+key_buffer_size         = 16M
 
 # Reinicia el servicio de MySQL para aplicar los cambios.
 sudo systemctl restart mysql
