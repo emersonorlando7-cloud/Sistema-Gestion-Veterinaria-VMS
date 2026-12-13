@@ -50,7 +50,7 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="mb-3">
                             <label>Nombre de Usuario</label>
-                            <input type="text" name="username" class="form-control" value="{{ user.username }}" required>
+                            <input type="text" name="username" class="form-control" value="{{ form_data.get('username', '') if form_data else user.username }}" required>
                         </div>
                         <div class="mb-3">
                             <label>Nueva Contraseña (dejar en blanco para mantener la actual)</label>
@@ -60,7 +60,7 @@
                             <label>Rol</label>
                             <select name="role" class="form-select">
                                 {% for r in roles %}
-                                <option value="{{ r.name }}" {% if user.role == r.name %}selected{% endif %}>{{ r.name|capitalize }}</option>
+                                <option value="{{ r.name }}" {% if (form_data and form_data.get('role') == r.name) or (not form_data and user.role == r.name) %}selected{% endif %}>{{ r.name|capitalize }}</option>
                                 {% endfor %}
                             </select>
                         </div>
