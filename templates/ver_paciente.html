@@ -67,7 +67,7 @@
                         <div class="col-6 col-md-4 mb-3"><h6 class="text-muted">Especie</h6><h5>{{ pet.species or 'N/A' }}</h5></div>
                         <div class="col-6 col-md-4 mb-3"><h6 class="text-muted">Raza</h6><h5>{{ pet.breed or 'N/A' }}</h5></div>
                         <div class="col-6 col-md-4 mb-3"><h6 class="text-muted">Edad</h6><h5>{{ pet.age ~ ' años' if pet.age else 'N/A' }}</h5></div>
-                        <div class="col-6 col-md-4 mb-3"><h6 class="text-muted">Peso</h6><h5>{{ pet.weight ~ ' kg' if pet.weight else 'N/A' }}</h5></div>
+                        <div class="col-6 col-md-4 mb-3"><h6 class="text-muted">Peso</h6><h5>{{ pet.weight ~ ' lbs' if pet.weight else 'N/A' }}</h5></div>
                     </div>
                 </div>
             </div>
@@ -126,7 +126,6 @@
                             
                             {% if session.get('role') in ['admin', 'sistemas'] or session.get('username') == b.author %}
                             <a href="{{ url_for('editar_bitacora', id=b.id) }}" class="btn btn-sm btn-outline-warning py-0 px-2" title="Editar"><i class="bi bi-pencil"></i></a>
-                            
                             <form action="{{ url_for('eliminar_bitacora', id=b.id) }}" method="POST" class="d-inline" onsubmit="return confirm('¿Eliminar esta nota?')">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Eliminar"><i class="bi bi-trash"></i></button>
