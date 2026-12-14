@@ -13,116 +13,176 @@
 ═══════════════════════════════════════════════════════════════════════
 1. CONFIGURACIÓN DE RED Y HOSTNAMES
 ═══════════════════════════════════════════════════════════════════════
-Objetivo: Asignar IPs estáticas y nombres a cada servidor.
-
+# Explicación: Abre el archivo de configuración de red de Ubuntu.
 sudo nano /etc/netplan/01-netcfg.yaml
 
+# Explicación: Define la versión del formato de Netplan.
 network:
+  # Explicación: Utiliza la versión 2 de la sintaxis.
   version: 2
+  # Explicación: Utiliza systemd-networkd como gestor de red en segundo plano.
   renderer: networkd
+  # Explicación: Define la sección para las tarjetas de red Ethernet.
   ethernets:
+    # Explicación: Interfaz NAT (usualmente enp0s3).
     enp0s3:
+      # Explicación: Permite obtener IP dinámica por DHCP para internet.
       dhcp4: yes
+    # Explicación: Interfaz Host-Only (usualmente enp0s8).
     enp0s8:
+      # Explicación: Desactiva el DHCP para IP estática.
       dhcp4: no
+      # Explicación: Define la lista de IPs.
       addresses:
+        # Explicación: IP estática del servidor con máscara /24.
         - 192.168.56.11/24
+      # Explicación: Define los DNS.
       nameservers:
+        # Explicación: DNS de Google y Cloudflare.
         addresses: [8.8.8.8, 1.1.1.1]
 
+# Explicación: Restringe los permisos del archivo.
 sudo chmod 600 /etc/netplan/01-netcfg.yaml
+# Explicación: Aplica los cambios de red.
 sudo netplan apply
+# Explicación: Cambia el nombre del servidor.
 sudo hostnamectl set-hostname app-01
 
+# Explicación: Abre el archivo de mapeo de nombres.
 sudo nano /etc/hosts
 # 127.0.0.1 localhost
 # 127.0.1.1 app-01
-# 192.168.56.10 lb-01 ...
-# 192.168.56.11 app-01 ...
+# 192.168.56.10 lb-01
+# 192.168.56.11 app-01
+# 192.168.56.12 app-02
+# 192.168.56.13 db-01
+# 192.168.56.14 db-02
 
 ═══════════════════════════════════════════════════════════════════════
 2. VARIABLES DE ENTORNO (.ENV)
 ═══════════════════════════════════════════════════════════════════════
-Objetivo: Proteger credenciales y configurar HTTPS.
-
+# Explicación: Genera una clave aleatoria segura.
 python3 -c "import secrets; print(secrets.token_hex(32))"
 
+# Explicación: Crea el archivo .env con las credenciales reales.
 cat > /home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/.env << 'EOF'
+# Explicación: Clave secreta para firmar cookies de sesión (idéntica en app-01 y app-02).
 SECRET_KEY=PEGA_TU_CLAVE_AQUI
+# Explicación: Usuario de MySQL.
 DB_USER=app_user
+# Explicación: Contraseña de MySQL.
 DB_PASSWORD=AppPass123!
+# Explicación: IP del balanceador HAProxy.
 DB_HOST=192.168.56.10
+# Explicación: Puerto de MySQL.
 DB_PORT=3306
+# Explicación: Nombre de la base de datos.
 DB_NAME=vet_clinic_db
+# Explicación: Fuerza a que la cookie solo viaje por HTTPS.
 SESSION_COOKIE_SECURE=True
 EOF
 
+# Explicación: Restringe los permisos para que solo el dueño lea las contraseñas.
 chmod 600 /home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/.env
 
 ═══════════════════════════════════════════════════════════════════════
 3. SERVICIO SYSTEMD (GUNICORN)
 ═══════════════════════════════════════════════════════════════════════
-Objetivo: Mantener Flask corriendo.
-
+# Explicación: Crea el archivo de configuración del servicio.
 sudo nano /etc/systemd/system/vetsystem.service
 
 [Unit]
+# Explicación: Describe el servicio.
 Description=Gunicorn instance to serve VetSystem
+# Explicación: Espera a que la red esté lista antes de arrancar.
 After=network.target
 
 [Service]
+# Explicación: Usuario que ejecuta el servicio.
 User=servidorjefferson
+# Explicación: Grupo que ejecuta el servicio.
 Group=www-data
+# Explicación: Ruta de la carpeta del proyecto.
 WorkingDirectory=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS
+# Explicación: Ruta del entorno virtual en el PATH.
 Environment="PATH=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/venv/bin"
+# Explicación: Comando que inicia Gunicorn con 3 workers en el puerto 5000.
 ExecStart=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/venv/bin/gunicorn --workers 3 --bind 0.0.0.0:5000 app:app
+# Explicación: Si falla, se reinicia automáticamente.
 Restart=always
 
 [Install]
+# Explicación: Se inicia al encender la máquina.
 WantedBy=multi-user.target
 
+# Explicación: Recarga los servicios del sistema.
 sudo systemctl daemon-reload
+# Explicación: Inicia el servicio.
 sudo systemctl start vetsystem
+# Explicación: Habilita el arranque automático.
 sudo systemctl enable vetsystem
 
 ═══════════════════════════════════════════════════════════════════════
 4. FIREWALL (UFW)
 ═══════════════════════════════════════════════════════════════════════
-# App-01 y App-02
+# Explicación: En app-01 y app-02, permite SSH.
 sudo ufw allow 22/tcp
+# Explicación: Permite el tráfico al puerto 5000 SOLO desde el balanceador.
 sudo ufw allow from 192.168.56.10 to any port 5000 proto tcp
+# Explicación: Activa el firewall.
 sudo ufw enable
 
-# Db-01 y Db-02
+# Explicación: En db-01 y db-02, permite SSH.
 sudo ufw allow 22/tcp
+# Explicación: Permite MySQL SOLO desde el balanceador.
 sudo ufw allow from 192.168.56.10 to any port 3306
+# Explicación: Activa el firewall.
 sudo ufw enable
 
-# Lb-01
+# Explicación: En lb-01, permite SSH.
 sudo ufw allow 22/tcp
+# Explicación: Permite el tráfico web público.
 sudo ufw allow 80/tcp
+# Explicación: Permite el tráfico hacia las bases de datos.
 sudo ufw allow 3306/tcp
+# Explicación: Permite el acceso al panel de estadísticas.
 sudo ufw allow 8080/tcp
+# Explicación: Activa el firewall.
 sudo ufw enable
 
 ═══════════════════════════════════════════════════════════════════════
 5. RESPALDOS AUTOMÁTICOS (RCLONE)
 ═══════════════════════════════════════════════════════════════════════
+# Explicación: Instala rclone.
 sudo apt install rclone -y
-rclone config # Configurar con Google Drive
+# Explicación: Configura la cuenta de Google Drive.
+rclone config
 
+# Explicación: Crea el script de respaldo.
 sudo nano /usr/local/bin/respaldo_app.sh
 
+# Explicación: Inicia el script de bash.
 #!/bin/bash
+# Explicación: Genera una fecha con formato para el nombre del archivo.
 DATE=$(date +%Y-%m-%d_%H-%M-%S)
+# Explicación: Define la carpeta donde se guardarán los respaldos.
 BACKUP_DIR="/var/backups/app"
+# Explicación: Define la ruta del repositorio.
 REPO_DIR="/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS"
+# Explicación: Crea la carpeta de respaldos si no existe.
 mkdir -p "$BACKUP_DIR"
+# Explicación: Entra a la carpeta del proyecto.
 cd "$REPO_DIR"
+# Explicación: Empaqueta todo el repositorio en un solo archivo .bundle.
 git bundle create "${BACKUP_DIR}/vetsystem_app_${DATE}.bundle" --all
+# Explicación: Copia el archivo a Google Drive usando rclone.
 /usr/bin/rclone copy "$BACKUP_DIR" gdrive:VetSystem_Backups/App --include "*.bundle" --update
+# Explicación: Borra los respaldos locales más antiguos, manteniendo solo los últimos 30.
 ls -1t "$BACKUP_DIR"/*.bundle | tail -n +31 | xargs -r rm
 
+# Explicación: Da permisos de ejecución al script.
 sudo chmod +x /usr/local/bin/respaldo_app.sh
+# Explicación: Abre el crontab para programar la tarea.
 sudo crontab -e
+# Explicación: Programa el respaldo todos los días a las 3:30 AM.
 # 30 3 * * * /usr/local/bin/respaldo_app.sh >> /var/log/respaldo_app.log 2>&1
