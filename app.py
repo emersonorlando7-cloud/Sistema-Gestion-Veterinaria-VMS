@@ -7,7 +7,7 @@ from functools import wraps
 import socket
 import time
 from datetime import datetime, date, time as dt_time, timedelta
-from sqlalchemy import text
+from sqlalchemy import text, or_
 import os
 from dotenv import load_dotenv
 
@@ -278,10 +278,28 @@ def registrar_paciente():
 @login_required
 def pacientes():
     try:
-        lista = db.session.query(Pet, Owner).join(Owner, Pet.owner_id == Owner.id).all()
+        page = request.args.get('page', 1, type=int)
+        search_query = request.args.get('q', '', type=str).strip()
+        
+        query = db.session.query(Pet, Owner).join(Owner, Pet.owner_id == Owner.id)
+        
+        if search_query:
+            query = query.filter(
+                or_(
+                    Pet.name.ilike(f'%{search_query}%'),
+                    Owner.name.ilike(f'%{search_query}%')
+                )
+            )
+            
+        pagination = query.paginate(page=page, per_page=10, error_out=False)
+        lista = pagination.items
+        
     except Exception:
         lista = []
-    return render_template('pacientes.html', pacientes=lista, hostname=socket.gethostname())
+        pagination = None
+        search_query = ''
+        
+    return render_template('pacientes.html', pacientes=lista, pagination=pagination, search_query=search_query, hostname=socket.gethostname())
 
 @app.route('/paciente/ver/<int:id>')
 @login_required
