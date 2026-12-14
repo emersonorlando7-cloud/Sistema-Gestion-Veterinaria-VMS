@@ -1,0 +1,128 @@
+═══════════════════════════════════════════════════════════════════════
+   GUÍA DE CONFIGURACIÓN DEL SERVIDOR (SISTEMA OPERATIVO Y SERVICIOS)
+   Proyecto: Sistema de Gestión Veterinaria (VMS)
+═══════════════════════════════════════════════════════════════════════
+
+ÍNDICE
+1. Configuración de Red y Hostnames
+2. Variables de Entorno (.env)
+3. Servicio Systemd (Gunicorn)
+4. Firewall (UFW)
+5. Respaldos Automáticos (rclone)
+
+═══════════════════════════════════════════════════════════════════════
+1. CONFIGURACIÓN DE RED Y HOSTNAMES
+═══════════════════════════════════════════════════════════════════════
+Objetivo: Asignar IPs estáticas y nombres a cada servidor.
+
+sudo nano /etc/netplan/01-netcfg.yaml
+
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    enp0s3:
+      dhcp4: yes
+    enp0s8:
+      dhcp4: no
+      addresses:
+        - 192.168.56.11/24
+      nameservers:
+        addresses: [8.8.8.8, 1.1.1.1]
+
+sudo chmod 600 /etc/netplan/01-netcfg.yaml
+sudo netplan apply
+sudo hostnamectl set-hostname app-01
+
+sudo nano /etc/hosts
+# 127.0.0.1 localhost
+# 127.0.1.1 app-01
+# 192.168.56.10 lb-01 ...
+# 192.168.56.11 app-01 ...
+
+═══════════════════════════════════════════════════════════════════════
+2. VARIABLES DE ENTORNO (.ENV)
+═══════════════════════════════════════════════════════════════════════
+Objetivo: Proteger credenciales y configurar HTTPS.
+
+python3 -c "import secrets; print(secrets.token_hex(32))"
+
+cat > /home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/.env << 'EOF'
+SECRET_KEY=PEGA_TU_CLAVE_AQUI
+DB_USER=app_user
+DB_PASSWORD=AppPass123!
+DB_HOST=192.168.56.10
+DB_PORT=3306
+DB_NAME=vet_clinic_db
+SESSION_COOKIE_SECURE=True
+EOF
+
+chmod 600 /home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/.env
+
+═══════════════════════════════════════════════════════════════════════
+3. SERVICIO SYSTEMD (GUNICORN)
+═══════════════════════════════════════════════════════════════════════
+Objetivo: Mantener Flask corriendo.
+
+sudo nano /etc/systemd/system/vetsystem.service
+
+[Unit]
+Description=Gunicorn instance to serve VetSystem
+After=network.target
+
+[Service]
+User=servidorjefferson
+Group=www-data
+WorkingDirectory=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS
+Environment="PATH=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/venv/bin"
+ExecStart=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/venv/bin/gunicorn --workers 3 --bind 0.0.0.0:5000 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+
+sudo systemctl daemon-reload
+sudo systemctl start vetsystem
+sudo systemctl enable vetsystem
+
+═══════════════════════════════════════════════════════════════════════
+4. FIREWALL (UFW)
+═══════════════════════════════════════════════════════════════════════
+# App-01 y App-02
+sudo ufw allow 22/tcp
+sudo ufw allow from 192.168.56.10 to any port 5000 proto tcp
+sudo ufw enable
+
+# Db-01 y Db-02
+sudo ufw allow 22/tcp
+sudo ufw allow from 192.168.56.10 to any port 3306
+sudo ufw enable
+
+# Lb-01
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 3306/tcp
+sudo ufw allow 8080/tcp
+sudo ufw enable
+
+═══════════════════════════════════════════════════════════════════════
+5. RESPALDOS AUTOMÁTICOS (RCLONE)
+═══════════════════════════════════════════════════════════════════════
+sudo apt install rclone -y
+rclone config # Configurar con Google Drive
+
+sudo nano /usr/local/bin/respaldo_app.sh
+
+#!/bin/bash
+DATE=$(date +%Y-%m-%d_%H-%M-%S)
+BACKUP_DIR="/var/backups/app"
+REPO_DIR="/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS"
+mkdir -p "$BACKUP_DIR"
+cd "$REPO_DIR"
+git bundle create "${BACKUP_DIR}/vetsystem_app_${DATE}.bundle" --all
+/usr/bin/rclone copy "$BACKUP_DIR" gdrive:VetSystem_Backups/App --include "*.bundle" --update
+ls -1t "$BACKUP_DIR"/*.bundle | tail -n +31 | xargs -r rm
+
+sudo chmod +x /usr/local/bin/respaldo_app.sh
+sudo crontab -e
+# 30 3 * * * /usr/local/bin/respaldo_app.sh >> /var/log/respaldo_app.log 2>&1
