@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>Editar Usuario - Sistema de Gestión Veterinaria</title>
+    <title>Editar Paciente - Sistema de Gestión Veterinaria</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 </head>
@@ -13,8 +13,8 @@
         <div class="navbar-nav me-auto">
             <a class="nav-link" href="{{ url_for('inicio') }}"><i class="bi bi-house"></i> Inicio</a>
             <a class="nav-link" href="{{ url_for('registrar_paciente') }}"><i class="bi bi-plus-circle"></i> Registrar</a>
-            <a class="nav-link" href="{{ url_for('pacientes') }}"><i class="bi bi-list-ul"></i> Pacientes</a>
-            <a class="nav-link active" href="{{ url_for('usuarios') }}"><i class="bi bi-people"></i> Usuarios</a>
+            <a class="nav-link active" href="{{ url_for('pacientes') }}"><i class="bi bi-list-ul"></i> Pacientes</a>
+            <a class="nav-link" href="{{ url_for('usuarios') }}"><i class="bi bi-people"></i> Usuarios</a>
             <a class="nav-link" href="{{ url_for('roles') }}"><i class="bi bi-shield-lock"></i> Roles</a>
             <a class="nav-link" href="{{ url_for('estado_sistema') }}"><i class="bi bi-server"></i> Estado</a>
         </div>
@@ -29,50 +29,60 @@
 </nav>
 
 <main class="container my-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-              {% if messages %}
-                {% for category, message in messages %}
-                  <div class="alert alert-{{ category }} alert-dismissible fade show">{{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                  </div>
-                {% endfor %}
-              {% endif %}
-            {% endwith %}
+    <h2 class="mb-3"><i class="bi bi-pencil-square text-warning"></i> Editar Paciente #{{ pet.id }}</h2>
 
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-warning text-dark">
-                    <h5 class="mb-0"><i class="bi bi-pencil-square"></i> Editar Usuario: {{ user.username }}</h5>
-                </div>
-                <div class="card-body">
-                    <form method="POST">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="mb-3">
-                            <label>Nombre de Usuario *</label>
-                            <input type="text" name="username" class="form-control" value="{{ form_data.get('username', '') if form_data else user.username }}" required>
-                        </div>
-                        <div class="mb-3">
-                            <label>Nueva Contraseña (dejar en blanco para mantener la actual)</label>
-                            <input type="password" name="password" class="form-control">
-                        </div>
-                        <div class="mb-3">
-                            <label>Rol</label>
-                            <select name="role" class="form-select">
-                                {% for r in roles %}
-                                <option value="{{ r.name }}" {% if (form_data and form_data.get('role') == r.name) or (not form_data and user.role == r.name) %}selected{% endif %}>{{ r.name|capitalize }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="d-flex gap-2 border-top pt-3">
-                            <button type="submit" class="btn btn-warning w-100"><i class="bi bi-save"></i> Guardar Cambios</button>
-                            <a href="{{ url_for('usuarios') }}" class="btn btn-outline-secondary w-100">Cancelar</a>
-                        </div>
-                    </form>
-                </div>
+    <form class="card p-4 shadow-sm border-0" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        
+        <h5 class="text-primary border-bottom pb-2"><i class="bi bi-person"></i> Datos del dueño</h5>
+        <div class="row g-3 mb-4 mt-1">
+            <div class="col-md-6"><label class="form-label fw-semibold">Nombre *</label>
+                <input type="text" class="form-control" name="owner_name" value="{{ form_data.get('owner_name', '') if form_data else owner.name }}" required></div>
+            <div class="col-md-6"><label class="form-label fw-semibold">Teléfono</label>
+                <input type="text" class="form-control" name="owner_phone" value="{{ form_data.get('owner_phone', '') if form_data else (owner.phone or '') }}"></div>
+            <div class="col-md-6"><label class="form-label fw-semibold">Email</label>
+                <input type="email" class="form-control" name="owner_email" value="{{ form_data.get('owner_email', '') if form_data else (owner.email or '') }}"></div>
+            <div class="col-md-6"><label class="form-label fw-semibold">Dirección</label>
+                <input type="text" class="form-control" name="owner_address" value="{{ form_data.get('owner_address', '') if form_data else (owner.address or '') }}"></div>
+        </div>
+
+        <h5 class="text-primary border-bottom pb-2"><i class="bi bi-paw"></i> Datos de la mascota</h5>
+        <div class="row g-3 mb-4 mt-1">
+            <div class="col-md-6"><label class="form-label fw-semibold">Nombre *</label>
+                <input type="text" class="form-control" name="pet_name" value="{{ form_data.get('pet_name', '') if form_data else pet.name }}" required></div>
+            <div class="col-md-6"><label class="form-label fw-semibold">Especie</label>
+                <input type="text" class="form-control" name="pet_species" value="{{ form_data.get('pet_species', '') if form_data else (pet.species or '') }}" placeholder="Ej: Perro, Loro, Iguana..."></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">Raza</label>
+                <input type="text" class="form-control" name="pet_breed" value="{{ form_data.get('pet_breed', '') if form_data else (pet.breed or '') }}"></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">Edad</label>
+                <input type="number" class="form-control" name="pet_age" value="{{ form_data.get('pet_age', '') if form_data else (pet.age or '') }}"></div>
+            <div class="col-md-4"><label class="form-label fw-semibold">Peso (Lbs)</label>
+                <input type="number" step="0.01" class="form-control" name="pet_weight" value="{{ form_data.get('pet_weight', '') if form_data else (pet.weight or '') }}"></div>
+        </div>
+
+        {% if consulta %}
+        <h5 class="text-primary border-bottom pb-2"><i class="bi bi-calendar-check"></i> Cita y Notas Médicas</h5>
+        <div class="row g-3 mb-4 mt-1">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Editar Fecha y Hora *</label>
+                <input type="datetime-local" class="form-control" name="appointment_date" value="{{ form_data.get('appointment_date', '') if form_data else (consulta.appointment_date.strftime('%Y-%m-%dT%H:%M') if consulta.appointment_date else '') }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold">Motivo de la Consulta</label>
+                <input type="text" class="form-control" name="reason" value="{{ form_data.get('reason', '') if form_data else (consulta.reason or '') }}">
+            </div>
+            <div class="col-12">
+                <label class="form-label fw-semibold">Observaciones / Diagnóstico</label>
+                <textarea class="form-control" name="diagnosis" rows="3">{{ form_data.get('diagnosis', '') if form_data else (consulta.diagnosis or '') }}</textarea>
             </div>
         </div>
-    </div>
+        {% endif %}
+
+        <div class="d-flex gap-2 border-top pt-3">
+            <button class="btn btn-warning px-4" type="submit"><i class="bi bi-save"></i> Guardar Cambios</button>
+            <a href="{{ url_for('pacientes') }}" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </form>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
