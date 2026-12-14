@@ -46,8 +46,8 @@
                 <div class="card-body">
                     <form method="POST" action="/usuarios">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="mb-2"><label>Usuario</label><input type="text" name="username" class="form-control" value="{{ form_data.get('username', '') if form_data else '' }}" required></div>
-                        <div class="mb-2"><label>Contraseña</label><input type="password" name="password" class="form-control" required></div>
+                        <div class="mb-2"><label>Usuario *</label><input type="text" name="username" class="form-control" value="{{ form_data.get('username', '') if form_data else '' }}" required></div>
+                        <div class="mb-2"><label>Contraseña *</label><input type="password" name="password" class="form-control" required></div>
                         <div class="mb-3">
                             <label>Rol</label>
                             <select name="role" class="form-select">
