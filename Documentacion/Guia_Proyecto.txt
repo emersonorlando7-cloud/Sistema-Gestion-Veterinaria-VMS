@@ -27,44 +27,62 @@ Paso 1.2: Configurar Adaptadores en cada VM
 - Adaptador 2: Host-Only (para la red interna del proyecto).
 
 Paso 1.3: Asignar IPs Estáticas (Netplan)
-# Abre el archivo de configuración de red con permisos de superusuario.
+# Explicación: Abre el archivo de configuración de red con permisos de superusuario.
 sudo nano /etc/netplan/01-netcfg.yaml
 
-# Contenido del archivo:
+# Explicación: Define la versión del formato de Netplan.
 network:
+  # Explicación: Define la versión 2 de la sintaxis de Netplan.
   version: 2
+  # Explicación: Utiliza systemd-networkd como gestor de red en segundo plano.
   renderer: networkd
+  # Explicación: Define la sección para las tarjetas de red Ethernet.
   ethernets:
+    # Explicación: Nombre de la interfaz NAT (usualmente enp0s3).
     enp0s3:
+      # Explicación: Permite que esta interfaz obtenga IP dinámica por DHCP para tener internet.
       dhcp4: yes
+    # Explicación: Nombre de la interfaz Host-Only (usualmente enp0s8).
     enp0s8:
+      # Explicación: Desactiva el DHCP para asignar una IP estática manualmente.
       dhcp4: no
+      # Explicación: Define la lista de direcciones IP estáticas para esta interfaz.
       addresses:
+        # Explicación: Asigna la IP estática y la máscara de subred (24 = 255.255.255.0).
         - 192.168.56.11/24
+      # Explicación: Define los servidores DNS para la resolución de nombres.
       nameservers:
+        # Explicación: Usa los DNS de Google (8.8.8.8) y Cloudflare (1.1.1.1).
         addresses: [8.8.8.8, 1.1.1.1]
 
-# Restringe los permisos del archivo.
+# Explicación: Restringe los permisos del archivo para que solo root pueda leerlo (seguridad).
 sudo chmod 600 /etc/netplan/01-netcfg.yaml
-# Aplica los cambios de red.
+# Explicación: Aplica los cambios de red y activa la nueva IP inmediatamente.
 sudo netplan apply
 
 Paso 1.4: Hostnames y /etc/hosts
-# Cambia el nombre del servidor.
+# Explicación: Cambia el nombre del servidor para que coincida con su rol (ej. app-01).
 sudo hostnamectl set-hostname app-01
-# Abre el archivo de mapeo de nombres.
+# Explicación: Abre el archivo de mapeo de nombres de dominio locales.
 sudo nano /etc/hosts
 
-# Contenido del archivo /etc/hosts:
+# Explicación: Bloque de configuración de /etc/hosts.
+# Explicación: Mapea la dirección de loopback a localhost.
 127.0.0.1       localhost
+# Explicación: Mapea la dirección local al nombre de esta máquina.
 127.0.1.1       app-01
+# Explicación: Mapea la IP del balanceador a su nombre (lb-01).
 192.168.56.10   lb-01
+# Explicación: Mapea la IP de este servidor a su nombre (app-01).
 192.168.56.11   app-01
+# Explicación: Mapea la IP del segundo servidor de aplicaciones.
 192.168.56.12   app-02
+# Explicación: Mapea la IP de la base de datos principal.
 192.168.56.13   db-01
+# Explicación: Mapea la IP de la base de datos de respaldo.
 192.168.56.14   db-02
 
-# Comprueba la red.
+# Explicación: Comprueba que la red y la resolución de nombres funcionan haciendo ping a db-01.
 sudo ping db-01
 
 ═══════════════════════════════════════════════════════════════════════
@@ -73,40 +91,117 @@ sudo ping db-01
 Objetivo: Configurar la replicación Maestro-Maestro y las tablas.
 
 Paso 2.1: Instalación
+# Explicación: Actualiza la lista de paquetes disponibles en el repositorio.
 sudo apt update
+# Explicación: Instala el servidor de base de datos MySQL sin pedir confirmación.
 sudo apt install mysql-server -y
 
 Paso 2.2: Configuración de mysqld.cnf
+# Explicación: Abre el archivo de configuración de MySQL.
 sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf
 
-# Agrega debajo de la sección [mysqld] (Asegúrate de NO tener query_cache):
+# Explicación: Sección principal de configuración del servidor MySQL.
 [mysqld]
-server-id = 1 # En db-02 es 2.
-bind-address = 0.0.0.0
-max_connect_errors = 100000
+# Explicación: Define el usuario del sistema que ejecuta el proceso de MySQL.
+user            = mysql
+# Explicación: Define la ruta del archivo que guarda el ID del proceso.
+pid-file        = /var/run/mysqld/mysqld.pid
+# Explicación: Define la ruta del socket de comunicación local.
+socket          = /var/run/mysqld/mysqld.sock
+# Explicación: Define el puerto TCP por defecto para conexiones.
+port            = 3306
+# Explicación: Define el directorio base de la instalación.
+basedir         = /usr
+# Explicación: Define el directorio donde se guardan los datos de las bases.
+datadir         = /var/lib/mysql
+# Explicación: Define el directorio para archivos temporales.
+tmpdir          = /tmp
+# Explicación: Define el directorio de los mensajes de error en distintos idiomas.
+lc-messages-dir = /usr/share/mysql
+# Explicación: Evita el bloqueo externo para mejorar el rendimiento.
+skip-external-locking
+# Explicación: Permite que MySQL acepte conexiones desde cualquier IP (necesario para HAProxy).
+bind-address            = 0.0.0.0
+# Explicación: Identificador único del servidor. En db-01 es 1, en db-02 es 2.
+server-id               = 1
+# Explicación: Aumenta el límite de errores de red para evitar bloqueos de IP.
+max_connect_errors      = 100000
 
+# Explicación: Tamaño del búfer para índices (memoria).
+key_buffer_size         = 16M
+# Explicación: Tamaño máximo de un paquete o consulta.
+max_allowed_packet      = 16M
+# Explicación: Tamaño de la pila por hilo.
+thread_stack            = 192K
+# Explicación: Número de hilos que se mantienen en caché.
+thread_cache_size       = 8
+# Explicación: Opciones de recuperación para tablas MyISAM.
+myisam-recover-options  = BACKUP
+# Explicación: Define la ruta del archivo de logs de errores.
+log_error = /var/log/mysql/error.log
+# Explicación: Tamaño máximo de cada archivo de registro binario.
+max_binlog_size   = 100M
+
+# Explicación: Configuración por defecto para la herramienta mysqldump.
+[mysqldump]
+# Explicación: Vuelca los datos rápidamente sin almacenar en búfer.
+quick
+# Explicación: Encierra los nombres de tablas y columnas en comillas.
+quote-names
+# Explicación: Tamaño máximo del paquete para la exportación.
+max_allowed_packet      = 16M
+
+# Explicación: Configuración del cliente de línea de comandos mysql.
+[mysql]
+# Explicación: Desactiva el autocompletado de nombres de tablas.
+no-auto-rehash
+
+# Explicación: Configuración de la herramienta isamchk.
+[isamchk]
+# Explicación: Tamaño del búfer para revisar índices.
+key_buffer_size         = 16M
+
+# Explicación: Reinicia el servicio de MySQL para aplicar los cambios.
 sudo systemctl restart mysql
 
 Paso 2.3: Creación de Usuarios
+# Explicación: Entra a la consola interactiva de MySQL como administrador.
 sudo mysql
+
+# Explicación: Crea el usuario para la replicación, aceptando conexiones desde cualquier host (%).
 CREATE USER 'replicator'@'%' IDENTIFIED WITH caching_sha2_password BY 'ReplicaPass123!';
+# Explicación: Le otorga el permiso específico para copiar datos entre bases.
 GRANT REPLICATION SLAVE ON *.* TO 'replicator'@'%';
+# Explicación: Crea el usuario para la aplicación.
 CREATE USER 'app_user'@'%' IDENTIFIED WITH caching_sha2_password BY 'AppPass123!';
+# Explicación: Crea un acceso específico para cuando la petición viene desde la IP de HAProxy.
 CREATE USER 'app_user'@'192.168.56.10' IDENTIFIED WITH caching_sha2_password BY 'AppPass123!';
+# Explicación: Otorga todos los privilegios sobre la base de datos de la veterinaria.
 GRANT ALL PRIVILEGES ON vet_clinic_db.* TO 'app_user'@'%';
+# Explicación: Otorga privilegios para el acceso específico desde HAProxy.
 GRANT ALL PRIVILEGES ON vet_clinic_db.* TO 'app_user'@'192.168.56.10';
+# Explicación: Recarga los permisos en memoria.
 FLUSH PRIVILEGES;
+# Explicación: Sale de la consola de MySQL.
 EXIT;
 
 Paso 2.4: Creación de Base de Datos y Tablas (Solo en db-01)
+# Explicación: Crea la base de datos del proyecto.
 CREATE DATABASE vet_clinic_db;
+# Explicación: Selecciona la base de datos para trabajar dentro de ella.
 USE vet_clinic_db;
 
+# Explicación: Crea la tabla de usuarios con ID autoincremental y nombre único.
 CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(50) UNIQUE NOT NULL, password_hash VARCHAR(255) NOT NULL, role VARCHAR(50) NOT NULL);
+# Explicación: Crea la tabla de dueños de mascotas.
 CREATE TABLE owners (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(100) NOT NULL, phone VARCHAR(20), email VARCHAR(100), address VARCHAR(255));
+# Explicación: Crea la tabla de mascotas con una llave foránea al dueño.
 CREATE TABLE pets (id INT AUTO_INCREMENT PRIMARY KEY, owner_id INT, name VARCHAR(100) NOT NULL, species VARCHAR(50), breed VARCHAR(50), age INT, weight DECIMAL(5,2), FOREIGN KEY (owner_id) REFERENCES owners(id));
+# Explicación: Crea la tabla de consultas con ON DELETE CASCADE para borrar historial automáticamente.
 CREATE TABLE consultations (id INT AUTO_INCREMENT PRIMARY KEY, pet_id INT, reason TEXT, diagnosis TEXT, appointment_date DATETIME NOT NULL, FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE);
+# Explicación: Crea la tabla de roles con nombre único y texto de permisos.
 CREATE TABLE roles (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) UNIQUE NOT NULL, permissions TEXT NOT NULL);
+# Explicación: Crea la tabla de bitácora con ON DELETE CASCADE.
 CREATE TABLE bitacora (
     id INT AUTO_INCREMENT PRIMARY KEY,
     pet_id INT NOT NULL,
@@ -116,6 +211,7 @@ CREATE TABLE bitacora (
     FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
 );
 
+# Explicación: Inserta los roles por defecto.
 INSERT IGNORE INTO roles (name, permissions) VALUES
 ('admin', 'all'),
 ('sistemas', 'all'),
@@ -123,16 +219,26 @@ INSERT IGNORE INTO roles (name, permissions) VALUES
 ('recepcionista', 'ver_pacientes,crear_pacientes');
 
 Paso 2.5: Vincular Maestros (Replicación Bidireccional)
-# En db-01:
+# Explicación: Obtiene el archivo binlog y la posición actual en db-01.
 SHOW BINARY LOG STATUS;
-# Copia File y Position. Ve a db-02 y ejecuta:
+# Explicación: En db-02, detiene cualquier replicación previa.
+STOP REPLICA;
+# Explicación: En db-02, borra cualquier configuración de replicación anterior.
+RESET REPLICA ALL;
+# Explicación: En db-02, configura la conexión con db-01, usando GET_SOURCE_PUBLIC_KEY para cifrar.
 CHANGE REPLICATION SOURCE TO SOURCE_HOST='192.168.56.13', SOURCE_USER='replicator', SOURCE_PASSWORD='ReplicaPass123!', SOURCE_LOG_FILE='[File_db01]', SOURCE_LOG_POS=[Pos_db01], GET_SOURCE_PUBLIC_KEY=1;
+# Explicación: En db-02, inicia la replicación.
 START REPLICA;
 
-# En db-02:
+# Explicación: Obtiene el archivo binlog y la posición actual en db-02.
 SHOW BINARY LOG STATUS;
-# Copia File y Position. Ve a db-01 y ejecuta:
+# Explicación: En db-01, detiene cualquier replicación previa.
+STOP REPLICA;
+# Explicación: En db-01, borra cualquier configuración de replicación anterior.
+RESET REPLICA ALL;
+# Explicación: En db-01, configura la conexión con db-02.
 CHANGE REPLICATION SOURCE TO SOURCE_HOST='192.168.56.14', SOURCE_USER='replicator', SOURCE_PASSWORD='ReplicaPass123!', SOURCE_LOG_FILE='[File_db02]', SOURCE_LOG_POS=[Pos_db02], GET_SOURCE_PUBLIC_KEY=1;
+# Explicación: En db-01, inicia la replicación.
 START REPLICA;
 
 ═══════════════════════════════════════════════════════════════════════
@@ -141,35 +247,57 @@ START REPLICA;
 Objetivo: Correr Flask con Gunicorn.
 
 Paso 3.1: Instalar dependencias
+# Explicación: Instala Python, pip, herramientas de entorno virtual y Git.
 sudo apt install python3-pip python3-venv python3-full git -y
 
 Paso 3.2: Descargar proyecto
+# Explicación: Clona el repositorio de GitHub con el código de la aplicación.
 git clone https://github.com/emersonorlando7-cloud/Sistema-Gestion-Veterinaria-VMS.git
+# Explicación: Entra a la carpeta del proyecto.
 cd Sistema-Gestion-Veterinaria-VMS
+# Explicación: Crea un entorno virtual aislado para no ensuciar el sistema.
 python3 -m venv venv
+# Explicación: Activa el entorno virtual.
 source venv/bin/activate
+# Explicación: Instala las librerías necesarias para el proyecto.
 pip install -r requirements.txt
 
 Paso 3.3: Crear Servicio Systemd
+# Explicación: Crea el archivo de configuración del servicio.
 sudo nano /etc/systemd/system/vetsystem.service
 
+# Explicación: Sección de la unidad del servicio.
 [Unit]
+# Explicación: Describe el servicio.
 Description=Gunicorn instance to serve VetSystem
+# Explicación: Espera a que la red esté lista antes de arrancar.
 After=network.target
 
+# Explicación: Sección del servicio en sí.
 [Service]
+# Explicación: Usuario del sistema que ejecuta el servicio.
 User=servidorjefferson
+# Explicación: Grupo del sistema que ejecuta el servicio.
 Group=www-data
+# Explicación: Ruta de la carpeta del proyecto.
 WorkingDirectory=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS
+# Explicación: Define la ruta del entorno virtual en la variable PATH.
 Environment="PATH=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/venv/bin"
+# Explicación: Comando que inicia Gunicorn con 3 workers en el puerto 5000.
 ExecStart=/home/servidorjefferson/Sistema-Gestion-Veterinaria-VMS/venv/bin/gunicorn --workers 3 --bind 0.0.0.0:5000 app:app
+# Explicación: Si el servicio falla, se reinicia automáticamente.
 Restart=always
 
+# Explicación: Sección de instalación.
 [Install]
+# Explicación: Se inicia al encender la máquina.
 WantedBy=multi-user.target
 
+# Explicación: Recarga los servicios del sistema para que detecte el nuevo archivo.
 sudo systemctl daemon-reload
+# Explicación: Inicia el servicio de la aplicación.
 sudo systemctl start vetsystem
+# Explicación: Habilita el arranque automático al reiniciar.
 sudo systemctl enable vetsystem
 
 ═══════════════════════════════════════════════════════════════════════
@@ -178,124 +306,99 @@ sudo systemctl enable vetsystem
 Objetivo: Distribuir carga web y dar Failover a la BD.
 
 Paso 4.1: Instalar HAProxy
+# Explicación: Instala el balanceador de carga HAProxy.
 sudo apt install haproxy -y
 
 Paso 4.2: Configurar
+# Explicación: Abre el archivo de configuración de HAProxy.
 sudo nano /etc/haproxy/haproxy.cfg
 
+# Explicación: Sección de configuración global de HAProxy.
 global
+    # Explicación: Envía los logs al sistema local.
     log /dev/log local0
+    # Explicación: Límite máximo de conexiones simultáneas.
     maxconn 4096
+    # Explicación: Usuario con el que corre el servicio.
     user haproxy
+    # Explicación: Grupo con el que corre el servicio.
     group haproxy
+    # Explicación: Corre en segundo plano como demonio.
     daemon
 
+# Explicación: Sección de configuración por defecto.
 defaults
+    # Explicación: Usa la configuración global de logs.
     log global
+    # Explicación: Modo de tráfico web por defecto.
     mode http
+    # Explicación: Formato de logs para HTTP.
     option httplog
+    # Explicación: Tiempo máximo para conectar con un servidor.
     timeout connect 10s
+    # Explicación: Tiempo máximo de inactividad del cliente.
     timeout client 60s
+    # Explicación: Tiempo máximo de inactividad del servidor.
     timeout server 60s
 
+# Explicación: Sección de entrada para el tráfico web.
 frontend web_frontend
+    # Explicación: Escucha en el puerto 80 (público).
     bind *:80
+    # Explicación: Envía el tráfico al backend de aplicaciones.
     default_backend web_servers
 
+# Explicación: Sección de servidores de aplicación.
 backend web_servers
+    # Explicación: Alterna las peticiones entre app-01 y app-02.
     balance roundrobin
+    # Explicación: Mantiene la sesión pegada al servidor que la creó usando cookies.
     cookie SERVERID insert indirect nocache
+    # Explicación: Verifica que la aplicación responda a peticiones HTTP GET.
     option httpchk GET /
+    # Explicación: Servidor 1 (app-01) con su cookie.
     server app-01 192.168.56.11:5000 check cookie s1
+    # Explicación: Servidor 2 (app-02) con su cookie.
     server app-02 192.168.56.12:5000 check cookie s2
 
+# Explicación: Sección de entrada para el tráfico MySQL.
 frontend mysql_frontend
+    # Explicación: Escucha en el puerto de MySQL.
     bind *:3306
+    # Explicación: Modo de tráfico TCP para bases de datos.
     mode tcp
+    # Explicación: Envía el tráfico al backend de bases.
     default_backend mysql_servers
 
+# Explicación: Sección de servidores de base de datos.
 backend mysql_servers
+    # Explicación: Tráfico TCP.
     mode tcp
+    # Explicación: Usa siempre db-01 como principal.
     balance first
+    # Explicación: Verifica que el puerto de la base esté abierto.
     option tcp-check
+    # Explicación: Tiempo de espera para la base de datos.
     timeout server 60s
+    # Explicación: Base principal (db-01).
     server db-01 192.168.56.13:3306 check
+    # Explicación: Base de respaldo (db-02), solo se usa si db-01 falla.
     server db-02 192.168.56.14:3306 check backup
 
+# Explicación: Sección del panel de estadísticas.
 listen stats
+    # Explicación: Escucha en el puerto 8080 para el panel web.
     bind *:8080
+    # Explicación: Tráfico web.
     mode http
+    # Explicación: Habilita el panel de estadísticas.
     stats enable
+    # Explicación: URL para acceder al panel.
     stats uri /stats
+    # Explicación: Usuario y contraseña de acceso al panel.
     stats auth emerson:@dm1n!
 
+# Explicación: Valida que el archivo de configuración no tenga errores.
 sudo haproxy -c -f /etc/haproxy/haproxy.cfg
+# Explicación: Reinicia HAProxy para aplicar la nueva configuración.
 sudo systemctl restart haproxy
-
-═══════════════════════════════════════════════════════════════════════
-5. CONFIGURACIÓN DE FIREWALLS (UFW)
-═══════════════════════════════════════════════════════════════════════
-En db-01 y db-02:
-sudo ufw allow 22/tcp
-sudo ufw allow from 192.168.56.10 to any port 3306
-sudo ufw enable
-
-En app-01 y app-02:
-sudo ufw allow 22/tcp
-sudo ufw allow from 192.168.56.10 to any port 5000 proto tcp
-sudo ufw enable
-
-En lb-01:
-sudo ufw allow 22/tcp
-sudo ufw allow 80/tcp
-sudo ufw allow 3306/tcp
-sudo ufw allow 8080/tcp
-sudo ufw enable
-
-═══════════════════════════════════════════════════════════════════════
-6. EXPOSICIÓN A INTERNET (NGROK)
-═══════════════════════════════════════════════════════════════════════
-wget https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz
-sudo tar xvzf ngrok-v3-stable-linux-amd64.tgz -C /usr/local/bin
-ngrok config add-authtoken TU_TOKEN
-ngrok http 80
-
-═══════════════════════════════════════════════════════════════════════
-7. SISTEMA DE RESPALDOS AUTOMÁTICOS (RCLONE)
-═══════════════════════════════════════════════════════════════════════
-sudo apt install rclone -y
-rclone config
-
-sudo nano /usr/local/bin/respaldo_db.sh
-# Script:
-#!/bin/bash
-DATE=$(date +%Y-%m-%d)
-mysqldump -u root -p'password' vet_clinic_db | gzip > /var/backups/db_${DATE}.sql.gz
-/usr/bin/rclone copy /var/backups/ gdrive:VetSystem_Backups/MySQL --include "*.sql.gz"
-
-sudo chmod +x /usr/local/bin/respaldo_db.sh
-sudo crontab -e
-# 0 2 * * * /usr/local/bin/respaldo_db.sh >> /var/log/respaldo_db.log 2>&1
-
-═══════════════════════════════════════════════════════════════════════
-8. SOLUCIÓN DE ERRORES (TROUBLESHOOTING GENERAL)
-═══════════════════════════════════════════════════════════════════════
-FALLO 1: "502 Bad Gateway"
-sudo systemctl status vetsystem
-sudo journalctl -u vetsystem -n 50 --no-pager
-
-FALLO 2: "Access denied for user"
-cat /ruta/del/proyecto/.env | grep DB_PASSWORD
-sudo mysql -e "SELECT user, host FROM mysql.user WHERE user='app_user';"
-
-FALLO 3: Error de replicación (db-02)
-# Si se rompe la replicación por conflicto de datos:
-STOP REPLICA;
-SET GLOBAL SQL_SLAVE_SKIP_COUNTER = 1;
-START REPLICA;
-
-FALLO 4: "No module named 'dotenv'"
-cd /ruta/del/proyecto
-source venv/bin/activate
-pip install -r requirements.txt
-sudo systemctl restart vetsystem
