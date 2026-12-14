@@ -65,7 +65,7 @@
         <div class="row g-3 mb-4 mt-1">
             <div class="col-md-6">
                 <label class="form-label fw-semibold">Editar Fecha y Hora *</label>
-                <input type="datetime-local" class="form-control" name="appointment_date" value="{{ form_data.get('appointment_date', '') if form_data else (consulta.appointment_date.strftime('%Y-%m-%dT%H:%M') if consulta.appointment_date else '') }}">
+                <input type="datetime-local" class="form-control" name="appointment_date" value="{{ form_data.get('appointment_date', '') if form_data else (consulta.appointment_date.strftime('%Y-%m-%dT%H:%M') if consulta.appointment_date else '') }}" required>
             </div>
             <div class="col-md-6">
                 <label class="form-label fw-semibold">Motivo de la Consulta</label>
